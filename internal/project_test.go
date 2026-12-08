@@ -69,7 +69,7 @@ func TestApplyForkOverridesBindsLoopback(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			project := &types.Project{Services: types.Services{
-				"web": {Name: "web", Ports: c.ports},
+				"web": {Name: "web", WorkloadSpec: types.WorkloadSpec{Ports: c.ports}},
 			}}
 
 			applyForkOverrides(project)
