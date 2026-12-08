@@ -1,4 +1,4 @@
-package internal
+package composefork
 
 import (
 	"context"
@@ -9,23 +9,19 @@ import (
 	"strings"
 
 	"github.com/compose-spec/compose-go/v2/cli"
+	"github.com/compose-spec/compose-go/v2/consts"
 	"github.com/compose-spec/compose-go/v2/types"
 	"github.com/docker/compose/v5/pkg/api"
 )
 
-type Project struct {
+type forkProject struct {
 	Parent     *types.Project // the compose project as authored
 	Name       string         // fork name: {Parent.Name}-{basename(WorkingDir)}, or a caller-supplied name
 	WorkingDir string         // absolute working directory, resolved once
 }
 
-func NewProject(customName string) (*Project, error) {
-	wd, err := os.Getwd()
-	if err != nil {
-		return nil, err
-	}
-
-	parent, err := loadComposeProject("")
+func newProject(ctx context.Context, dir, customName string) (*forkProject, error) {
+	parent, err := loadComposeProject(ctx, dir, "")
 	if err != nil {
 		return nil, err
 	}
@@ -34,23 +30,23 @@ func NewProject(customName string) (*Project, error) {
 	// main checkout first. cache supplies its own throwaway name instead.
 	name := customName
 	if name == "" {
-		name = forkName(parent.Name, wd)
+		name = forkName(parent.Name, dir)
 	}
 
-	return &Project{
+	return &forkProject{
 		Parent:     parent,
 		Name:       name,
-		WorkingDir: wd,
+		WorkingDir: dir,
 	}, nil
 }
 
-func (p *Project) Load() (*types.Project, error) {
-	project, err := loadComposeProject(p.Name)
+func (p *forkProject) load(ctx context.Context) (*types.Project, error) {
+	project, err := loadComposeProject(ctx, p.WorkingDir, p.Name)
 	if err != nil {
 		return nil, err
 	}
-	applyLabels(project, p.Labels())
-	// Only forks reach Load: up refuses the main checkout, and cache builds a
+	applyLabels(project, p.labels())
+	// Only forks reach load: up refuses the main checkout, and cache builds a
 	// throwaway project, so the parent's authored bindings are never kept here
 	applyForkOverrides(project)
 
@@ -59,12 +55,12 @@ func (p *Project) Load() (*types.Project, error) {
 
 func projectLabels(projectName, dir string) map[string]string {
 	return map[string]string{
-		COMPOSEFORK_PROJECT_LABEL: projectName, // shared group id / discovery marker
-		COMPOSEFORK_DIR_LABEL:     dir,         // dir path the fork was created from
+		projectLabel: projectName, // shared group id / discovery marker
+		dirLabel:     dir,         // dir path the fork was created from
 	}
 }
 
-func (p *Project) Labels() map[string]string {
+func (p *forkProject) labels() map[string]string {
 	return projectLabels(p.Parent.Name, p.WorkingDir)
 }
 
@@ -116,12 +112,15 @@ func applyForkOverrides(project *types.Project) {
 	}
 }
 
-func loadComposeProject(name string) (*types.Project, error) {
+func loadComposeProject(ctx context.Context, dir, name string) (*types.Project, error) {
 	opts, err := cli.NewProjectOptions(
 		nil,
+		cli.WithWorkingDirectory(dir),
+		cli.WithEnv([]string{"PWD=" + dir}),
 		cli.WithOsEnv,
 		cli.WithEnvFiles(),
 		cli.WithDotEnv,
+		withComposeFileIn(dir),
 		cli.WithConfigFileEnv,
 		cli.WithDefaultConfigPath,
 		cli.WithResolvedPaths(true),
@@ -130,9 +129,39 @@ func loadComposeProject(name string) (*types.Project, error) {
 		return nil, err
 	}
 
+	// Compose resolves the project's own paths against its first config file, which
+	// an explicit working directory would override
+	if len(opts.ConfigPaths) > 0 {
+		opts.WorkingDir = ""
+	}
+
 	if name != "" {
 		opts.Environment["COMPOSE_PROJECT_NAME"] = name
 	}
 
-	return opts.LoadProject(context.Background())
+	return opts.LoadProject(ctx)
+}
+
+func withComposeFileIn(dir string) cli.ProjectOptionsFn {
+	return func(o *cli.ProjectOptions) error {
+		files, ok := o.Environment[consts.ComposeFilePath]
+		if !ok {
+			return nil
+		}
+		sep := o.Environment[consts.ComposePathSeparator]
+		if sep == "" {
+			sep = string(os.PathListSeparator)
+		}
+
+		// compose-go resolves these against the process's directory, which need not
+		// be the worktree's
+		paths := strings.Split(files, sep)
+		for i, path := range paths {
+			if path != "-" && !filepath.IsAbs(path) {
+				paths[i] = filepath.Join(dir, path)
+			}
+		}
+		o.Environment[consts.ComposeFilePath] = strings.Join(paths, sep)
+		return nil
+	}
 }

@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"github.com/alex-brook/composefork/internal"
 	"github.com/spf13/cobra"
 )
 
@@ -17,11 +16,16 @@ reachable on.
 Exited services stay listed, so a crashed service shows as an exited row rather
 than silently dropping out of the table.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			app, err := internal.NewApp(cmd.OutOrStdout())
+			client, err := newClient(cmd)
 			if err != nil {
 				return err
 			}
-			return app.Ps()
+			status, err := client.Ps(cmd.Context())
+			if err != nil {
+				return err
+			}
+			printStatus(cmd.OutOrStdout(), status)
+			return nil
 		},
 	}
 	return psCmd

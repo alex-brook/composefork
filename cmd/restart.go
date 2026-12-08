@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"github.com/alex-brook/composefork/internal"
 	"github.com/spf13/cobra"
 )
 
@@ -16,11 +15,11 @@ restart only those services; with no arguments the whole project is restarted.
 This restarts processes only: it does not pick up changes to the compose file or
 the Dockerfile. Use "composefork down" then "composefork up" for those.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			app, err := internal.NewApp(cmd.OutOrStdout())
+			client, err := newClient(cmd)
 			if err != nil {
 				return err
 			}
-			return app.Restart(args)
+			return client.Restart(cmd.Context(), args...)
 		},
 	}
 	return restartCmd

@@ -1,4 +1,4 @@
-package internal
+package composefork
 
 import (
 	"bytes"
@@ -115,25 +115,19 @@ func lsFiles(dir string, args ...string) ([]string, error) {
 	return paths, nil
 }
 
-// A fork command run in the developer's own checkout has no fork to operate on.
-var errMainWorktree = errors.New(`composefork must run in a worktree, not the main checkout.
-Create a worktree and enter it first, for example:
-  git worktree add ../my-feature
-  cd ../my-feature`)
-
-func requireWorktree() error {
-	inMain, err := inMainWorktree()
+func requireWorktree(dir string) error {
+	inMain, err := inMainWorktree(dir)
 	if err != nil {
 		return err
 	}
 	if inMain {
-		return errMainWorktree
+		return ErrMainWorktree
 	}
 	return nil
 }
 
-func inMainWorktree() (bool, error) {
-	sourceRoot, destRoot, err := worktreeRoots()
+func inMainWorktree(dir string) (bool, error) {
+	sourceRoot, destRoot, err := worktreeRoots(dir)
 	if err != nil {
 		return false, err
 	}
@@ -141,13 +135,13 @@ func inMainWorktree() (bool, error) {
 	return sourceRoot == destRoot, nil
 }
 
-func worktreeRoots() (sourceRoot, destRoot string, err error) {
-	sourceRoot, err = projectRoot()
+func worktreeRoots(dir string) (sourceRoot, destRoot string, err error) {
+	sourceRoot, err = projectRoot(dir)
 	if err != nil {
 		return "", "", err
 	}
 
-	destRoot, err = currentRoot()
+	destRoot, err = currentRoot(dir)
 	if err != nil {
 		return "", "", err
 	}
@@ -155,12 +149,12 @@ func worktreeRoots() (sourceRoot, destRoot string, err error) {
 	return sourceRoot, destRoot, nil
 }
 
-func currentRoot() (string, error) {
-	return git("rev-parse", "--path-format=absolute", "--show-toplevel")
+func currentRoot(dir string) (string, error) {
+	return git("-C", dir, "rev-parse", "--path-format=absolute", "--show-toplevel")
 }
 
-func projectRoot() (string, error) {
-	commonDir, err := git("rev-parse", "--path-format=absolute", "--git-common-dir")
+func projectRoot(dir string) (string, error) {
+	commonDir, err := git("-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
 		return "", err
 	}

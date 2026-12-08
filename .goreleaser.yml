@@ -2,11 +2,12 @@ version: 2
 
 before:
   hooks:
-    - ./gen/gen.sh
+    - go generate ./cmd
     - ./gen/licenses.sh
 
 builds:
-  - env:
+  - main: ./cmd/composefork
+    env:
       - CGO_ENABLED=0
     goos:
       - linux

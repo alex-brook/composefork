@@ -1,4 +1,4 @@
-package internal
+package composefork
 
 import (
 	"context"
@@ -15,76 +15,76 @@ import (
 	"github.com/moby/moby/client"
 )
 
-func (a *App) Up() error {
-	if err := requireWorktree(); err != nil {
-		return err
+// Up builds and starts the fork, and waits for its services to be healthy. A
+// service without a healthcheck only has to be running.
+func (c *Client) Up(ctx context.Context) (*Status, error) {
+	if err := requireWorktree(c.dir); err != nil {
+		return nil, err
 	}
 
-	sourceRoot, destRoot, err := worktreeRoots()
+	sourceRoot, destRoot, err := worktreeRoots(c.dir)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	// git only checks tracked files into a linked worktree, so a fork an agent
 	// made for itself starts without .env, and the parent project name with it
-	a.Log.Println("Copying .worktreeinclude files")
+	c.log.Println("Copying .worktreeinclude files")
 	if err := copyWorktreeIncludes(sourceRoot, destRoot); err != nil {
-		a.Log.Println("warning: .worktreeinclude:", err)
+		c.log.Println("warning: .worktreeinclude:", err)
 	}
 
 	// Resolve parent / master project
-	a.Log.Println("Loading parent project")
-	project, err := NewProject("")
+	c.log.Println("Loading parent project")
+	project, err := newProject(ctx, c.dir, "")
 	if err != nil {
-		return fmt.Errorf("error loading project: %w", err)
+		return nil, fmt.Errorf("error loading project: %w", err)
 	}
 
-	composeProject, err := project.Load()
+	composeProject, err := project.load(ctx)
 	if err != nil {
-		return fmt.Errorf("error creating project: %w", err)
+		return nil, fmt.Errorf("error creating project: %w", err)
 	}
 
 	// Build the master project
-	a.Log.Println("Building", composeProject.Name)
-	err = a.Compose.Build(context.Background(), composeProject, api.BuildOptions{})
+	c.log.Println("Building", composeProject.Name)
+	err = c.compose.Build(ctx, composeProject, api.BuildOptions{})
 	if err != nil {
-		return fmt.Errorf("error building project: %w", err)
+		return nil, fmt.Errorf("error building project: %w", err)
 	}
 
 	// A volume that is already there holds this project's own data. Only the ones
 	// Create is about to make are empty, and only those can take a snapshot
-	existing, err := a.volumeNames()
+	existing, err := c.volumeNames(ctx)
 	if err != nil {
-		return fmt.Errorf("error listing volumes: %w", err)
+		return nil, fmt.Errorf("error listing volumes: %w", err)
 	}
 
-	err = a.Compose.Create(context.Background(), composeProject, api.CreateOptions{})
+	err = c.compose.Create(ctx, composeProject, api.CreateOptions{})
 	if err != nil {
-		return fmt.Errorf("error creating project: %w", err)
+		return nil, fmt.Errorf("error creating project: %w", err)
 	}
 
-	err = a.importVolumes(project, composeProject, existing)
+	err = c.importVolumes(ctx, project, composeProject, existing)
 	if err != nil {
-		return fmt.Errorf("error importing volumes: %w", err)
+		return nil, fmt.Errorf("error importing volumes: %w", err)
 	}
 
 	// Bring a child project up
-	a.Log.Println("Bringing up project", composeProject.Name)
-	err = a.Compose.Up(context.Background(), composeProject, api.UpOptions{Create: api.CreateOptions{}, Start: api.StartOptions{Wait: true}})
+	c.log.Println("Bringing up project", composeProject.Name)
+	err = c.compose.Up(ctx, composeProject, api.UpOptions{Create: api.CreateOptions{}, Start: api.StartOptions{Wait: true}})
 	if err != nil {
-		return fmt.Errorf("up error: %w", err)
+		return nil, fmt.Errorf("up error: %w", err)
 	}
 
-	// Print project info
-	return a.printProjectStatus(composeProject.Name)
+	return c.status(ctx, composeProject.Name)
 }
 
-func (a *App) importVolumes(project *Project, composeProject *types.Project, existing map[string]bool) error {
-	dir, err := os.UserCacheDir()
+func (c *Client) importVolumes(ctx context.Context, project *forkProject, composeProject *types.Project, existing map[string]bool) error {
+	dir, err := cacheDir()
 	if err != nil {
 		return fmt.Errorf("error copying volumes: %w", err)
 	}
-	dir = filepath.Join(dir, APP_NAME)
 
 	binds := []string{fmt.Sprintf("%s:/cache", dir)}
 
@@ -119,9 +119,15 @@ func (a *App) importVolumes(project *Project, composeProject *types.Project, exi
 		return nil
 	}
 
-	a.Log.Println("Restoring cached volumes")
+	// The snapshot only saves time, so an importer without the image can still start
+	if len(c.systemImage) == 0 {
+		c.log.Println("warning: not restoring cached volumes:", ErrNoSystemImage)
+		return nil
+	}
 
-	id, err := a.createSystemContainer(project.Labels(), client.ContainerCreateOptions{
+	c.log.Println("Restoring cached volumes")
+
+	id, err := c.createSystemContainer(ctx, project.labels(), client.ContainerCreateOptions{
 		Config: &container.Config{
 			Cmd: commands,
 		},
@@ -135,7 +141,7 @@ func (a *App) importVolumes(project *Project, composeProject *types.Project, exi
 		return err
 	}
 
-	waitResult := a.Client().ContainerWait(context.Background(), id, client.ContainerWaitOptions{Condition: container.WaitConditionNotRunning})
+	waitResult := c.docker.Client().ContainerWait(ctx, id, client.ContainerWaitOptions{Condition: container.WaitConditionNotRunning})
 	select {
 	case err := <-waitResult.Error:
 		return err
@@ -145,7 +151,7 @@ func (a *App) importVolumes(project *Project, composeProject *types.Project, exi
 		}
 	}
 
-	_, err = a.Client().ContainerRemove(context.Background(), id, client.ContainerRemoveOptions{})
+	_, err = c.docker.Client().ContainerRemove(ctx, id, client.ContainerRemoveOptions{})
 	if err != nil {
 		return err
 	}
@@ -153,10 +159,10 @@ func (a *App) importVolumes(project *Project, composeProject *types.Project, exi
 	return nil
 }
 
-func (a *App) volumeNames() (map[string]bool, error) {
+func (c *Client) volumeNames(ctx context.Context) (map[string]bool, error) {
 	// Unfiltered on purpose: a volume with an explicit name: or external: true
 	// carries no project label, and those are the ones it would hurt most to hit
-	volumes, err := a.Client().VolumeList(context.Background(), client.VolumeListOptions{})
+	volumes, err := c.docker.Client().VolumeList(ctx, client.VolumeListOptions{})
 	if err != nil {
 		return nil, err
 	}

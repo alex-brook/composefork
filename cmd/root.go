@@ -4,7 +4,7 @@ import (
 	"errors"
 	"os"
 
-	"github.com/docker/cli/cli"
+	"github.com/alex-brook/composefork"
 	"github.com/spf13/cobra"
 )
 
@@ -62,8 +62,8 @@ func Execute() {
 	err := NewRootCmd().Execute()
 	if err == nil {
 		return
-	} else if codeErr, ok := errors.AsType[cli.StatusError](err); ok {
-		os.Exit(codeErr.StatusCode)
+	} else if exitErr, ok := errors.AsType[*composefork.ExitError](err); ok {
+		os.Exit(exitErr.Code)
 	} else {
 		os.Exit(1)
 	}

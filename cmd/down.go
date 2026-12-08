@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"github.com/alex-brook/composefork/internal"
 	"github.com/spf13/cobra"
 )
 
@@ -13,11 +12,11 @@ func newDownCmd() *cobra.Command {
 containers, images and volumes. Run this when you are done or need a clean
 environment.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			app, err := internal.NewApp(cmd.OutOrStdout())
+			client, err := newClient(cmd)
 			if err != nil {
 				return err
 			}
-			return app.Down()
+			return client.Down(cmd.Context())
 		},
 	}
 	return downCmd

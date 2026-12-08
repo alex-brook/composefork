@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/alex-brook/composefork/cmd"
-	"github.com/alex-brook/composefork/internal"
 	"github.com/docker/cli/cli/command"
 	"github.com/docker/cli/cli/flags"
 	"github.com/moby/moby/api/types/container"
@@ -98,6 +97,10 @@ func dockerClient(t *testing.T) client.APIClient {
 	}
 	return cli.Client()
 }
+
+// Written out rather than shared with the library: forks already running carry
+// this label, so changing it would orphan them.
+const projectLabel = "com.github.alex-brook.composefork.project"
 
 const dotEnvTemplate = `COMPOSE_FILE=.devcontainer/compose.yml
 COMPOSE_PROJECT_NAME={{.ProjectName}}
@@ -277,7 +280,7 @@ func cleanupDocker(t *testing.T, projectName string) {
 	t.Helper()
 	fmt.Println("cleaning up", projectName)
 	ctx := context.Background()
-	f := make(client.Filters).Add("label", fmt.Sprintf("%s=%s", internal.COMPOSEFORK_PROJECT_LABEL, projectName))
+	f := make(client.Filters).Add("label", fmt.Sprintf("%s=%s", projectLabel, projectName))
 	var errs []error
 
 	docker := dockerClient(t)

@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"github.com/alex-brook/composefork/internal"
 	"github.com/spf13/cobra"
 )
 
@@ -27,11 +26,11 @@ A human runs this once per project and again whenever dependencies change; it is
 not something you need per worktree. "composefork up" works without it, just
 slower, and a healthy stack is not proof a cache exists.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			app, err := internal.NewApp(cmd.OutOrStdout())
+			client, err := newClient(cmd)
 			if err != nil {
 				return err
 			}
-			return app.Cache()
+			return client.Cache(cmd.Context())
 		},
 	}
 	return cacheCmd

@@ -9,7 +9,7 @@ export PATH="$(go env GOPATH)/bin:$PATH"
 VERSION=v2.0.1
 
 # Both binaries ship: the CLI, and the runner embedded in the system image.
-PACKAGES=(. ./gen)
+PACKAGES=(./cmd/composefork ./gen/runner)
 
 # Packages go-licenses can't resolve a license for at all. Without these it
 # fails whatever the policy says; the Apache-2.0 ones are attributed by hand

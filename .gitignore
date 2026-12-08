@@ -4,11 +4,11 @@ log/
 .claude/worktrees/
 .claude/RESUME.md
 .env
-composefork
+/composefork
 dist
 alpine_*
 debian_*
-system_*.tar
+composefork_*.tar
 
 # generated at release time by go-licenses
 third_party/

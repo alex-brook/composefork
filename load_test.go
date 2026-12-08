@@ -1,0 +1,55 @@
+package composefork
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+)
+
+// TestNewProjectLoadsFromDir proves a project is loaded from the directory asked
+// for, not the process's. A program importing composefork drives worktrees it is
+// not standing in, so .env, a relative COMPOSE_FILE and ${PWD} all have to come
+// from the worktree. Relative paths inside the project still resolve against the
+// compose file, as they do for docker compose.
+func TestNewProjectLoadsFromDir(t *testing.T) {
+	cases := []struct {
+		name, composeFile, dotEnv, wantBuild string
+	}{
+		{"COMPOSE_FILE in .env", ".devcontainer/compose.yml", "COMPOSE_PROJECT_NAME=app\nCOMPOSE_FILE=.devcontainer/compose.yml\n", ".devcontainer/image"},
+		{"default compose file", "compose.yml", "COMPOSE_PROJECT_NAME=app\n", "image"},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "feature")
+			writeUnder(t, dir, ".env", c.dotEnv)
+			writeUnder(t, dir, c.composeFile, "services:\n  web:\n    build: ./image\n    environment:\n      HOST: ${PWD}\n")
+
+			// A decoy where the process is standing
+			elsewhere := t.TempDir()
+			writeUnder(t, elsewhere, ".env", "COMPOSE_PROJECT_NAME=wrong\n")
+			writeUnder(t, elsewhere, c.composeFile, "services:\n  wrong:\n    image: wrong\n")
+			t.Chdir(elsewhere)
+
+			project, err := newProject(context.Background(), dir, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if project.Name != "app-feature" {
+				t.Errorf("Name = %q, want app-feature", project.Name)
+			}
+
+			loaded, err := project.load(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			web := loaded.Services["web"]
+			if web.Build == nil || web.Build.Context != filepath.Join(dir, c.wantBuild) {
+				t.Errorf("build = %+v, want context %s", web.Build, filepath.Join(dir, c.wantBuild))
+			}
+			if got := web.Environment["HOST"]; got == nil || *got != dir {
+				t.Errorf("${PWD} = %v, want %s", got, dir)
+			}
+		})
+	}
+}
