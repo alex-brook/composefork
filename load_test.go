@@ -1,4 +1,4 @@
-package internal
+package composefork
 
 import (
 	"context"
@@ -31,7 +31,7 @@ func TestNewProjectLoadsFromDir(t *testing.T) {
 			writeUnder(t, elsewhere, c.composeFile, "services:\n  wrong:\n    image: wrong\n")
 			t.Chdir(elsewhere)
 
-			project, err := NewProject(context.Background(), dir, "")
+			project, err := newProject(context.Background(), dir, "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -39,7 +39,7 @@ func TestNewProjectLoadsFromDir(t *testing.T) {
 				t.Errorf("Name = %q, want app-feature", project.Name)
 			}
 
-			loaded, err := project.Load(context.Background())
+			loaded, err := project.load(context.Background())
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/alex-brook/composefork/internal"
 	"github.com/docker/cli/cli/command"
 	"github.com/docker/cli/cli/flags"
 	"github.com/docker/compose/v5/pkg/api"
@@ -20,7 +19,10 @@ import (
 
 // ErrMainWorktree is returned by every operation on a fork when Options.Dir is in
 // the main checkout, which has no fork.
-var ErrMainWorktree = internal.ErrMainWorktree
+var ErrMainWorktree = errors.New(`composefork must run in a worktree, not the main checkout.
+Create a worktree and enter it first, for example:
+  git worktree add ../my-feature
+  cd ../my-feature`)
 
 // ErrNoSystemImage is returned by [Client.Cache] when Options.SystemImage is empty.
 var ErrNoSystemImage = errors.New("no system image: generate one with github.com/alex-brook/composefork/gen and set Options.SystemImage")
@@ -92,12 +94,12 @@ func New(opts Options) (*Client, error) {
 	}, nil
 }
 
-func (c *Client) loadFork(ctx context.Context) (*internal.Project, error) {
-	if err := internal.RequireWorktree(c.dir); err != nil {
+func (c *Client) loadFork(ctx context.Context) (*forkProject, error) {
+	if err := requireWorktree(c.dir); err != nil {
 		return nil, err
 	}
 
-	project, err := internal.NewProject(ctx, c.dir, "")
+	project, err := newProject(ctx, c.dir, "")
 	if err != nil {
 		return nil, fmt.Errorf("error loading project: %w", err)
 	}

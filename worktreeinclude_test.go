@@ -1,4 +1,4 @@
-package internal
+package composefork
 
 import (
 	"os"
@@ -209,7 +209,7 @@ func TestCopyWorktreeIncludes(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			mainDir, forkDir := newIncludeFixture(t, c.tracked, c.local, c.gitignore, c.include)
 
-			if err := CopyWorktreeIncludes(mainDir, forkDir); err != nil {
+			if err := copyWorktreeIncludes(mainDir, forkDir); err != nil {
 				t.Fatalf("copyWorktreeIncludes: %v", err)
 			}
 
@@ -238,7 +238,7 @@ func TestCopyWorktreeIncludesSkipsSymlinks(t *testing.T) {
 		t.Fatalf("creating symlink: %v", err)
 	}
 
-	if err := CopyWorktreeIncludes(mainDir, forkDir); err != nil {
+	if err := copyWorktreeIncludes(mainDir, forkDir); err != nil {
 		t.Fatalf("copyWorktreeIncludes: %v", err)
 	}
 
@@ -262,7 +262,7 @@ func TestCopyWorktreeIncludesNeverOverwrites(t *testing.T) {
 		[]string{".env", "local/"},
 	)
 
-	if err := CopyWorktreeIncludes(mainDir, forkDir); err != nil {
+	if err := copyWorktreeIncludes(mainDir, forkDir); err != nil {
 		t.Fatalf("first copy: %v", err)
 	}
 	assertContent(t, filepath.Join(forkDir, ".env"), "PARENT")
@@ -270,7 +270,7 @@ func TestCopyWorktreeIncludesNeverOverwrites(t *testing.T) {
 	writeUnder(t, forkDir, ".env", "FORK-EDITED")
 	writeUnder(t, mainDir, "local/a.txt", "parent-moved-on")
 
-	if err := CopyWorktreeIncludes(mainDir, forkDir); err != nil {
+	if err := copyWorktreeIncludes(mainDir, forkDir); err != nil {
 		t.Fatalf("second copy: %v", err)
 	}
 	assertContent(t, filepath.Join(forkDir, ".env"), "FORK-EDITED")
@@ -289,14 +289,14 @@ func TestCopyWorktreeIncludesReseedsDeletedFiles(t *testing.T) {
 		[]string{".env"},
 	)
 
-	if err := CopyWorktreeIncludes(mainDir, forkDir); err != nil {
+	if err := copyWorktreeIncludes(mainDir, forkDir); err != nil {
 		t.Fatalf("first copy: %v", err)
 	}
 	if err := os.Remove(filepath.Join(forkDir, ".env")); err != nil {
 		t.Fatalf("removing fork .env: %v", err)
 	}
 
-	if err := CopyWorktreeIncludes(mainDir, forkDir); err != nil {
+	if err := copyWorktreeIncludes(mainDir, forkDir); err != nil {
 		t.Fatalf("second copy: %v", err)
 	}
 	assertContent(t, filepath.Join(forkDir, ".env"), "PARENT")
@@ -320,7 +320,7 @@ func TestCopyWorktreeIncludesCompletesAPartialSeed(t *testing.T) {
 	)
 	writeUnder(t, forkDir, ".env", "ALREADY-SEEDED")
 
-	if err := CopyWorktreeIncludes(mainDir, forkDir); err != nil {
+	if err := copyWorktreeIncludes(mainDir, forkDir); err != nil {
 		t.Fatalf("copyWorktreeIncludes: %v", err)
 	}
 
@@ -347,7 +347,7 @@ func TestCopyWorktreeIncludesRefusesToWriteOutsideTheWorktree(t *testing.T) {
 		t.Fatalf("creating symlink: %v", err)
 	}
 
-	err := CopyWorktreeIncludes(mainDir, forkDir)
+	err := copyWorktreeIncludes(mainDir, forkDir)
 	if err == nil {
 		t.Fatal("expected an error naming the entry that escaped, got nil")
 	}

@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alex-brook/composefork/internal"
 	"github.com/docker/compose/v5/pkg/api"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/volume"
@@ -61,7 +60,7 @@ func assertNotContains(t *testing.T, out, notWant string) {
 // non-empty service narrows results to that single compose service.
 func forkContainers(t *testing.T, project, service string) []container.Summary {
 	t.Helper()
-	f := make(client.Filters).Add("label", internal.COMPOSEFORK_PROJECT_LABEL+"="+project)
+	f := make(client.Filters).Add("label", projectLabel+"="+project)
 	if service != "" {
 		f.Add("label", api.ServiceLabel+"="+service)
 	}
@@ -102,7 +101,7 @@ func assertNoContainers(t *testing.T, project string) {
 func assertNetworkExists(t *testing.T, project, name string) {
 	t.Helper()
 	f := make(client.Filters).
-		Add("label", internal.COMPOSEFORK_PROJECT_LABEL+"="+project).
+		Add("label", projectLabel+"="+project).
 		Add("label", api.NetworkLabel+"="+name)
 	list, err := dockerClient(t).NetworkList(context.Background(), client.NetworkListOptions{Filters: f})
 	if err != nil {
@@ -116,7 +115,7 @@ func assertNetworkExists(t *testing.T, project, name string) {
 func forkVolumes(t *testing.T, project, name string) []volume.Volume {
 	t.Helper()
 	f := make(client.Filters).
-		Add("label", internal.COMPOSEFORK_PROJECT_LABEL+"="+project).
+		Add("label", projectLabel+"="+project).
 		Add("label", api.VolumeLabel+"="+name)
 	list, err := dockerClient(t).VolumeList(context.Background(), client.VolumeListOptions{Filters: f})
 	if err != nil {
@@ -228,7 +227,7 @@ func statCacheTarball(t *testing.T, name string) os.FileInfo {
 	if err != nil {
 		t.Fatalf("resolving user cache dir: %v", err)
 	}
-	path := filepath.Join(dir, internal.APP_NAME, name)
+	path := filepath.Join(dir, "composefork", name)
 	info, err := os.Stat(path)
 	if err != nil {
 		t.Fatalf("expected cache tarball %q: %v", path, err)

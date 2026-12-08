@@ -87,7 +87,7 @@ Format: one short bullet per item; nested bullets only for supporting detail.
 - [x] Untracked files listed in `.worktreeinclude` are missing when an agent makes the worktree
     - [x] Copy the missing ones from the main worktree on `up`, before the compose project is loaded
     - git does the matching (no new dependency); seeds only absent files; per-entry failures collected as warnings
-    - Covered by `internal/worktreeinclude_test.go`, `TestForkUpWithoutIncludedFiles`, `TestForkUpTwiceKeepsLocalEdits`
+    - Covered by `worktreeinclude_test.go`, `TestForkUpWithoutIncludedFiles`, `TestForkUpTwiceKeepsLocalEdits`
 
 - [x] It wasn't obvious that `composefork worktree up` waits for the project to be healthy
     - [x] Show health as a column in project info

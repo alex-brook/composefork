@@ -1,4 +1,4 @@
-package internal
+package composefork
 
 import (
 	"bytes"
@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-func CopyWorktreeIncludes(sourceRoot, destRoot string) error {
+func copyWorktreeIncludes(sourceRoot, destRoot string) error {
 	patternFile := filepath.Join(sourceRoot, ".worktreeinclude")
 	if _, err := os.Stat(patternFile); errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -115,13 +115,7 @@ func lsFiles(dir string, args ...string) ([]string, error) {
 	return paths, nil
 }
 
-// A fork command run in the developer's own checkout has no fork to operate on.
-var ErrMainWorktree = errors.New(`composefork must run in a worktree, not the main checkout.
-Create a worktree and enter it first, for example:
-  git worktree add ../my-feature
-  cd ../my-feature`)
-
-func RequireWorktree(dir string) error {
+func requireWorktree(dir string) error {
 	inMain, err := inMainWorktree(dir)
 	if err != nil {
 		return err
@@ -133,7 +127,7 @@ func RequireWorktree(dir string) error {
 }
 
 func inMainWorktree(dir string) (bool, error) {
-	sourceRoot, destRoot, err := WorktreeRoots(dir)
+	sourceRoot, destRoot, err := worktreeRoots(dir)
 	if err != nil {
 		return false, err
 	}
@@ -141,8 +135,8 @@ func inMainWorktree(dir string) (bool, error) {
 	return sourceRoot == destRoot, nil
 }
 
-func WorktreeRoots(dir string) (sourceRoot, destRoot string, err error) {
-	sourceRoot, err = ProjectRoot(dir)
+func worktreeRoots(dir string) (sourceRoot, destRoot string, err error) {
+	sourceRoot, err = projectRoot(dir)
 	if err != nil {
 		return "", "", err
 	}
@@ -159,7 +153,7 @@ func currentRoot(dir string) (string, error) {
 	return git("-C", dir, "rev-parse", "--path-format=absolute", "--show-toplevel")
 }
 
-func ProjectRoot(dir string) (string, error) {
+func projectRoot(dir string) (string, error) {
 	commonDir, err := git("-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
 		return "", err

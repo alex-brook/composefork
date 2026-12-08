@@ -1,4 +1,4 @@
-package internal
+package composefork
 
 import (
 	"maps"
@@ -23,14 +23,14 @@ func TestForkName(t *testing.T) {
 }
 
 func TestForkLabels(t *testing.T) {
-	f := &Project{Parent: &types.Project{Name: "app"}, WorkingDir: "/tmp/wt"}
-	got := f.Labels()
+	f := &forkProject{Parent: &types.Project{Name: "app"}, WorkingDir: "/tmp/wt"}
+	got := f.labels()
 	want := map[string]string{
-		COMPOSEFORK_PROJECT_LABEL: "app",
-		COMPOSEFORK_DIR_LABEL:     "/tmp/wt",
+		projectLabel: "app",
+		dirLabel:     "/tmp/wt",
 	}
 	if !maps.Equal(got, want) {
-		t.Errorf("Labels() = %v, want %v", got, want)
+		t.Errorf("labels() = %v, want %v", got, want)
 	}
 }
 

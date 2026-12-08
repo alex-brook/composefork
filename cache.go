@@ -8,7 +8,6 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/alex-brook/composefork/internal"
 	"github.com/compose-spec/compose-go/v2/types"
 	"github.com/docker/compose/v5/pkg/api"
 	"github.com/docker/docker/pkg/namesgenerator"
@@ -27,7 +26,7 @@ func (c *Client) Cache(ctx context.Context) error {
 
 	// Always prepare caches based off the main worktree. A child worktree could've
 	// made changes to the dependencies
-	rootDir, err := internal.ProjectRoot(c.dir)
+	rootDir, err := projectRoot(c.dir)
 	if err != nil {
 		return err
 	}
@@ -35,12 +34,12 @@ func (c *Client) Cache(ctx context.Context) error {
 
 	randomName := namesgenerator.GetRandomName(0)
 
-	project, err := internal.NewProject(ctx, rootDir, randomName)
+	project, err := newProject(ctx, rootDir, randomName)
 	if err != nil {
 		return fmt.Errorf("error loading project: %w", err)
 	}
 
-	composeProject, err := project.Load(ctx)
+	composeProject, err := project.load(ctx)
 	if err != nil {
 		return fmt.Errorf("error loading project: %w", err)
 	}
@@ -106,7 +105,7 @@ func cacheDir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dir = filepath.Join(dir, internal.APP_NAME)
+	dir = filepath.Join(dir, appName)
 	return dir, nil
 }
 
@@ -135,7 +134,7 @@ func (c *Client) exportVolumes(ctx context.Context, dir string, project *types.P
 		results = append(results, filepath.Join(dir, tarballName))
 	}
 
-	id, err := c.createSystemContainer(ctx, internal.ProjectLabels(project.Name, project.WorkingDir), client.ContainerCreateOptions{
+	id, err := c.createSystemContainer(ctx, projectLabels(project.Name, project.WorkingDir), client.ContainerCreateOptions{
 		Config: &container.Config{
 			Cmd: commands,
 		},

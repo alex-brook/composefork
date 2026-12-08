@@ -2,10 +2,11 @@
 
 - Comment why, not what. Only comment when it isn't obvious.
 
-- Implementation code (`internal/*.go`) is sparsely commented — roughly one note
-  per function that needs one, and most need none. Match that:
+- Implementation code (`*.go` in the root, and `cmd/`) is sparsely commented —
+  roughly one note per function that needs one, and most need none. Match that:
     - No doc comments on functions. There are none in the implementation; a
-      function that seems to need one usually needs a better name instead
+      function that seems to need one usually needs a better name instead. The
+      exception is the root package's exported API, which importers read as godoc
     - Put the note inside the function, directly above the line it explains
     - One to three lines. A comment that wants a paragraph is a TODO.md entry or
       a commit message

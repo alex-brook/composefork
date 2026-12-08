@@ -105,5 +105,5 @@ reporting a gap that is not one, so check anything surprising by hand.
 ## Verify
 
     go vet ./...
-    go test . ./cmd/... ./internal/...   # ~2s
+    go test . ./cmd/...   # ~2s
     go test ./test/          # ~8 min, needs docker

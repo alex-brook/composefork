@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/alex-brook/composefork/internal"
 	"github.com/docker/compose/v5/pkg/api"
 	"github.com/moby/moby/client"
 )
@@ -19,7 +18,7 @@ type Fork struct {
 // Ls lists every fork on this machine, across all repositories.
 func (c *Client) Ls(ctx context.Context) ([]Fork, error) {
 	f := client.Filters{}
-	f.Add("label", internal.COMPOSEFORK_PROJECT_LABEL)
+	f.Add("label", projectLabel)
 
 	containers, err := c.docker.Client().ContainerList(ctx, client.ContainerListOptions{All: true, Filters: f})
 	if err != nil {
@@ -38,8 +37,8 @@ func (c *Client) Ls(ctx context.Context) ([]Fork, error) {
 		seen[project] = true
 		forks = append(forks, Fork{
 			Project: project,
-			Parent:  item.Labels[internal.COMPOSEFORK_PROJECT_LABEL],
-			Dir:     item.Labels[internal.COMPOSEFORK_DIR_LABEL],
+			Parent:  item.Labels[projectLabel],
+			Dir:     item.Labels[dirLabel],
 		})
 	}
 	return forks, nil

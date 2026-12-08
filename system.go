@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/alex-brook/composefork/internal"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 )
@@ -32,7 +31,7 @@ func (c *Client) createSystemContainer(ctx context.Context, labels map[string]st
 		opts.HostConfig = &container.HostConfig{}
 	}
 
-	opts.Config.Image = internal.SYSTEM_IMAGE
+	opts.Config.Image = systemImageName
 	opts.Config.Labels = labels
 	createResp, err := docker.ContainerCreate(ctx, opts)
 	if err != nil {

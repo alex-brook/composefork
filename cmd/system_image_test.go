@@ -12,7 +12,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/alex-brook/composefork/internal"
 	"github.com/moby/go-archive/compression"
 )
 
@@ -24,8 +23,11 @@ import (
 // importVolumes construct, so they pin the image's contract rather than sharing
 // code with the call sites.
 
+// Written out rather than shared with the library, so renaming one side fails.
+const systemImageName = "composefork/system"
+
 // TestSystemImageHasTag guards the tag gen writes. Without it the tarball
-// loads untagged and createSystemContainer can't resolve SYSTEM_IMAGE — a
+// loads untagged and createSystemContainer can't resolve the image by name — a
 // failure that would otherwise only show up at runtime.
 func TestSystemImageHasTag(t *testing.T) {
 	tr := tar.NewReader(bytes.NewReader(composeforkImage))
@@ -46,11 +48,11 @@ func TestSystemImageHasTag(t *testing.T) {
 			t.Fatalf("decoding manifest.json: %v", err)
 		}
 		for _, m := range manifest {
-			if slices.Contains(m.RepoTags, internal.SYSTEM_IMAGE+":latest") {
+			if slices.Contains(m.RepoTags, systemImageName+":latest") {
 				return
 			}
 		}
-		t.Fatalf("embedded image tags = %v, want %s:latest", manifest, internal.SYSTEM_IMAGE)
+		t.Fatalf("embedded image tags = %v, want %s:latest", manifest, systemImageName)
 	}
 }
 
@@ -222,7 +224,7 @@ func runSystemImage(t *testing.T, mounts []string, cmd ...string) {
 	for _, m := range mounts {
 		args = append(args, "-v", m)
 	}
-	args = append(args, internal.SYSTEM_IMAGE)
+	args = append(args, systemImageName)
 	args = append(args, cmd...)
 
 	if out, err := exec.Command("docker", args...).CombinedOutput(); err != nil {

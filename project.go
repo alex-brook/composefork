@@ -1,4 +1,4 @@
-package internal
+package composefork
 
 import (
 	"context"
@@ -14,13 +14,13 @@ import (
 	"github.com/docker/compose/v5/pkg/api"
 )
 
-type Project struct {
+type forkProject struct {
 	Parent     *types.Project // the compose project as authored
 	Name       string         // fork name: {Parent.Name}-{basename(WorkingDir)}, or a caller-supplied name
 	WorkingDir string         // absolute working directory, resolved once
 }
 
-func NewProject(ctx context.Context, dir, customName string) (*Project, error) {
+func newProject(ctx context.Context, dir, customName string) (*forkProject, error) {
 	parent, err := loadComposeProject(ctx, dir, "")
 	if err != nil {
 		return nil, err
@@ -33,35 +33,35 @@ func NewProject(ctx context.Context, dir, customName string) (*Project, error) {
 		name = forkName(parent.Name, dir)
 	}
 
-	return &Project{
+	return &forkProject{
 		Parent:     parent,
 		Name:       name,
 		WorkingDir: dir,
 	}, nil
 }
 
-func (p *Project) Load(ctx context.Context) (*types.Project, error) {
+func (p *forkProject) load(ctx context.Context) (*types.Project, error) {
 	project, err := loadComposeProject(ctx, p.WorkingDir, p.Name)
 	if err != nil {
 		return nil, err
 	}
-	applyLabels(project, p.Labels())
-	// Only forks reach Load: up refuses the main checkout, and cache builds a
+	applyLabels(project, p.labels())
+	// Only forks reach load: up refuses the main checkout, and cache builds a
 	// throwaway project, so the parent's authored bindings are never kept here
 	applyForkOverrides(project)
 
 	return project, nil
 }
 
-func ProjectLabels(projectName, dir string) map[string]string {
+func projectLabels(projectName, dir string) map[string]string {
 	return map[string]string{
-		COMPOSEFORK_PROJECT_LABEL: projectName, // shared group id / discovery marker
-		COMPOSEFORK_DIR_LABEL:     dir,         // dir path the fork was created from
+		projectLabel: projectName, // shared group id / discovery marker
+		dirLabel:     dir,         // dir path the fork was created from
 	}
 }
 
-func (p *Project) Labels() map[string]string {
-	return ProjectLabels(p.Parent.Name, p.WorkingDir)
+func (p *forkProject) labels() map[string]string {
+	return projectLabels(p.Parent.Name, p.WorkingDir)
 }
 
 func forkName(parentName, workingDir string) string {

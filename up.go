@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/alex-brook/composefork/internal"
 	"github.com/compose-spec/compose-go/v2/types"
 	"github.com/docker/compose/v5/pkg/api"
 	"github.com/moby/moby/api/types/container"
@@ -19,11 +18,11 @@ import (
 // Up builds and starts the fork, and waits for its services to be healthy. A
 // service without a healthcheck only has to be running.
 func (c *Client) Up(ctx context.Context) (*Status, error) {
-	if err := internal.RequireWorktree(c.dir); err != nil {
+	if err := requireWorktree(c.dir); err != nil {
 		return nil, err
 	}
 
-	sourceRoot, destRoot, err := internal.WorktreeRoots(c.dir)
+	sourceRoot, destRoot, err := worktreeRoots(c.dir)
 	if err != nil {
 		return nil, err
 	}
@@ -31,18 +30,18 @@ func (c *Client) Up(ctx context.Context) (*Status, error) {
 	// git only checks tracked files into a linked worktree, so a fork an agent
 	// made for itself starts without .env, and the parent project name with it
 	c.log.Println("Copying .worktreeinclude files")
-	if err := internal.CopyWorktreeIncludes(sourceRoot, destRoot); err != nil {
+	if err := copyWorktreeIncludes(sourceRoot, destRoot); err != nil {
 		c.log.Println("warning: .worktreeinclude:", err)
 	}
 
 	// Resolve parent / master project
 	c.log.Println("Loading parent project")
-	project, err := internal.NewProject(ctx, c.dir, "")
+	project, err := newProject(ctx, c.dir, "")
 	if err != nil {
 		return nil, fmt.Errorf("error loading project: %w", err)
 	}
 
-	composeProject, err := project.Load(ctx)
+	composeProject, err := project.load(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error creating project: %w", err)
 	}
@@ -81,7 +80,7 @@ func (c *Client) Up(ctx context.Context) (*Status, error) {
 	return c.status(ctx, composeProject.Name)
 }
 
-func (c *Client) importVolumes(ctx context.Context, project *internal.Project, composeProject *types.Project, existing map[string]bool) error {
+func (c *Client) importVolumes(ctx context.Context, project *forkProject, composeProject *types.Project, existing map[string]bool) error {
 	dir, err := cacheDir()
 	if err != nil {
 		return fmt.Errorf("error copying volumes: %w", err)
@@ -128,7 +127,7 @@ func (c *Client) importVolumes(ctx context.Context, project *internal.Project, c
 
 	c.log.Println("Restoring cached volumes")
 
-	id, err := c.createSystemContainer(ctx, project.Labels(), client.ContainerCreateOptions{
+	id, err := c.createSystemContainer(ctx, project.labels(), client.ContainerCreateOptions{
 		Config: &container.Config{
 			Cmd: commands,
 		},
