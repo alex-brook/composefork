@@ -1,4 +1,4 @@
-package internal
+package cmd
 
 import (
 	"archive/tar"
@@ -12,22 +12,23 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/alex-brook/composefork/internal"
 	"github.com/moby/go-archive/compression"
 )
 
 // The bundled system image is a FROM scratch image holding one static binary,
-// linked as /import and /export, which dispatches on argv[0]. These tests cover
+// /runner, which dispatches on its first argument. These tests cover
 // the image artifact on its own terms — that the embedded tarball is tagged, and
 // that a filesystem survives an export/import round trip with its ownership and
 // modes intact. The mounts and commands below mirror what exportVolumes and
 // importVolumes construct, so they pin the image's contract rather than sharing
 // code with the call sites.
 
-// TestSystemImageHasTag guards the buildx `-t` flag. Without it the tarball
+// TestSystemImageHasTag guards the tag gen writes. Without it the tarball
 // loads untagged and createSystemContainer can't resolve SYSTEM_IMAGE — a
 // failure that would otherwise only show up at runtime.
 func TestSystemImageHasTag(t *testing.T) {
-	tr := tar.NewReader(bytes.NewReader(systemImageTarball))
+	tr := tar.NewReader(bytes.NewReader(composeforkImage))
 	for {
 		hdr, err := tr.Next()
 		if err == io.EOF {
@@ -45,11 +46,11 @@ func TestSystemImageHasTag(t *testing.T) {
 			t.Fatalf("decoding manifest.json: %v", err)
 		}
 		for _, m := range manifest {
-			if slices.Contains(m.RepoTags, SYSTEM_IMAGE+":latest") {
+			if slices.Contains(m.RepoTags, internal.SYSTEM_IMAGE+":latest") {
 				return
 			}
 		}
-		t.Fatalf("embedded image tags = %v, want %s:latest", manifest, SYSTEM_IMAGE)
+		t.Fatalf("embedded image tags = %v, want %s:latest", manifest, internal.SYSTEM_IMAGE)
 	}
 }
 
@@ -208,7 +209,7 @@ func loadSystemImage(t *testing.T) {
 	t.Helper()
 
 	cmd := exec.Command("docker", "load")
-	cmd.Stdin = bytes.NewReader(systemImageTarball)
+	cmd.Stdin = bytes.NewReader(composeforkImage)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("docker load: %v\n%s", err, out)
 	}
@@ -221,7 +222,7 @@ func runSystemImage(t *testing.T, mounts []string, cmd ...string) {
 	for _, m := range mounts {
 		args = append(args, "-v", m)
 	}
-	args = append(args, SYSTEM_IMAGE)
+	args = append(args, internal.SYSTEM_IMAGE)
 	args = append(args, cmd...)
 
 	if out, err := exec.Command("docker", args...).CombinedOutput(); err != nil {

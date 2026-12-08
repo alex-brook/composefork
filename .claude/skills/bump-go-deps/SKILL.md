@@ -27,7 +27,7 @@ The version it picks provides the *package*, just not the *symbol*.
 Dependabot is blind to this for the same reason — it reads the same graph.
 
 In practice only cli matters. We build a single package out of docker/docker —
-`pkg/namesgenerator`, called once in `internal/cache.go` — and it imports
+`pkg/namesgenerator`, called once in `cache.go` — and it imports
 nothing outside stdlib, so it has no dependency versions that can skew. The
 parity work below is deliberately cli-only. Generalise it if we ever import a
 docker/docker package that has real dependencies of its own.
@@ -35,9 +35,9 @@ docker/docker package that has real dependencies of its own.
 ## Reproduce in ~1s
 
 The embed tarballs are generated and gitignored, so a clean tree fails on
-`//go:embed` before it typechecks — which disguises the real error. Stub them:
+`//go:embed` before it typechecks — which disguises the real error. Build them:
 
-    touch internal/system_amd64.tar internal/system_arm64.tar
+    go generate ./cmd
     go vet ./...
 
 `go vet` rather than `go build`: it typechecks `_test.go` too, and `test/` is
@@ -105,5 +105,5 @@ reporting a gap that is not one, so check anything surprising by hand.
 ## Verify
 
     go vet ./...
-    go test ./internal/...   # ~2s
+    go test . ./cmd/... ./internal/...   # ~2s
     go test ./test/          # ~8 min, needs docker

@@ -1,7 +1,8 @@
 package cmd
 
 import (
-	"github.com/alex-brook/composefork/internal"
+	"fmt"
+
 	"github.com/spf13/cobra"
 )
 
@@ -12,11 +13,18 @@ func newLsCmd() *cobra.Command {
 		Long: `Lists all forked compose projects on this machine, across every repository.
 Unlike "composefork ps", it is not scoped to the current worktree or project.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			app, err := internal.NewApp(cmd.OutOrStdout())
+			client, err := newClient(cmd)
 			if err != nil {
 				return err
 			}
-			return app.Ls()
+			forks, err := client.Ls(cmd.Context())
+			if err != nil {
+				return err
+			}
+			for _, fork := range forks {
+				fmt.Fprintln(cmd.OutOrStdout(), fork.Project)
+			}
+			return nil
 		},
 	}
 	return lsCmd

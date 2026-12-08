@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"github.com/alex-brook/composefork/internal"
 	"github.com/spf13/cobra"
 )
 
@@ -31,11 +30,16 @@ fork has made.
 
 Run this before starting work that requires the container environment.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			app, err := internal.NewApp(cmd.OutOrStdout())
+			client, err := newClient(cmd)
 			if err != nil {
 				return err
 			}
-			return app.Up()
+			status, err := client.Up(cmd.Context())
+			if err != nil {
+				return err
+			}
+			printStatus(cmd.OutOrStdout(), status)
+			return nil
 		},
 	}
 	return upCmd

@@ -1,4 +1,4 @@
-package internal
+package composefork
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/alex-brook/composefork/internal"
 	"github.com/compose-spec/compose-go/v2/types"
 	"github.com/docker/compose/v5/pkg/api"
 	"github.com/docker/docker/pkg/namesgenerator"
@@ -15,54 +16,51 @@ import (
 	"github.com/moby/moby/client"
 )
 
-func (a *App) Cache() error {
-	a.Log.Println("Creating a volume cache...")
+// Cache snapshots the volumes of a freshly started copy of the main checkout's
+// project, for Up to seed new forks with.
+func (c *Client) Cache(ctx context.Context) error {
+	if len(c.systemImage) == 0 {
+		return ErrNoSystemImage
+	}
 
-	// We change directory to the project root so we always prepare caches based
-	// off the main worktree. A child worktree could've made changes to the dependencies
-	originalDir, err := os.Getwd()
+	c.log.Println("Creating a volume cache...")
+
+	// Always prepare caches based off the main worktree. A child worktree could've
+	// made changes to the dependencies
+	rootDir, err := internal.ProjectRoot(c.dir)
 	if err != nil {
 		return err
 	}
-	rootDir, err := projectRoot()
-	if err != nil {
-		return err
-	}
-	err = os.Chdir(rootDir)
-	if err != nil {
-		return err
-	}
-	defer os.Chdir(originalDir)
-	a.Log.Println("Switched dir to", rootDir)
+	c.log.Println("Using main worktree", rootDir)
 
 	randomName := namesgenerator.GetRandomName(0)
 
-	project, err := NewProject(randomName)
+	project, err := internal.NewProject(ctx, rootDir, randomName)
 	if err != nil {
 		return fmt.Errorf("error loading project: %w", err)
 	}
 
-	composeProject, err := project.Load()
+	composeProject, err := project.Load(ctx)
 	if err != nil {
 		return fmt.Errorf("error loading project: %w", err)
 	}
 
-	err = a.Compose.Build(context.Background(), composeProject, api.BuildOptions{})
+	err = c.compose.Build(ctx, composeProject, api.BuildOptions{})
 	if err != nil {
 		return fmt.Errorf("error building project: %w", err)
 	}
 
-	err = a.Compose.Create(context.Background(), composeProject, api.CreateOptions{})
+	err = c.compose.Create(ctx, composeProject, api.CreateOptions{})
 	if err != nil {
 		return fmt.Errorf("error creating project: %w", err)
 	}
 
-	err = a.Compose.Up(context.Background(), composeProject, api.UpOptions{Create: api.CreateOptions{}, Start: api.StartOptions{Wait: true}})
+	err = c.compose.Up(ctx, composeProject, api.UpOptions{Create: api.CreateOptions{}, Start: api.StartOptions{Wait: true}})
 	if err != nil {
 		return fmt.Errorf("error bringing up project: %w", err)
 	}
 
-	err = a.Compose.Stop(context.Background(), composeProject.Name, api.StopOptions{})
+	err = c.compose.Stop(ctx, composeProject.Name, api.StopOptions{})
 	if err != nil {
 		return fmt.Errorf("error stopping project: %w", err)
 	}
@@ -72,12 +70,12 @@ func (a *App) Cache() error {
 		return err
 	}
 
-	tarballPaths, err := a.exportVolumes(dir, composeProject)
+	tarballPaths, err := c.exportVolumes(ctx, dir, composeProject)
 	if err != nil {
 		return err
 	}
 
-	err = a.Compose.Down(context.Background(), composeProject.Name, api.DownOptions{
+	err = c.compose.Down(ctx, composeProject.Name, api.DownOptions{
 		Volumes:       true,
 		RemoveOrphans: true,
 		Images:        "local",
@@ -108,11 +106,11 @@ func cacheDir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dir = filepath.Join(dir, APP_NAME)
+	dir = filepath.Join(dir, internal.APP_NAME)
 	return dir, nil
 }
 
-func (a *App) exportVolumes(dir string, project *types.Project) ([]string, error) {
+func (c *Client) exportVolumes(ctx context.Context, dir string, project *types.Project) ([]string, error) {
 	results := []string{}
 
 	dir, err := cacheDir()
@@ -137,7 +135,7 @@ func (a *App) exportVolumes(dir string, project *types.Project) ([]string, error
 		results = append(results, filepath.Join(dir, tarballName))
 	}
 
-	id, err := a.createSystemContainer(projectLabels(project.Name, project.WorkingDir), client.ContainerCreateOptions{
+	id, err := c.createSystemContainer(ctx, internal.ProjectLabels(project.Name, project.WorkingDir), client.ContainerCreateOptions{
 		Config: &container.Config{
 			Cmd: commands,
 		},
@@ -151,7 +149,7 @@ func (a *App) exportVolumes(dir string, project *types.Project) ([]string, error
 		return results, err
 	}
 
-	waitResult := a.Client().ContainerWait(context.Background(), id, client.ContainerWaitOptions{Condition: container.WaitConditionNotRunning})
+	waitResult := c.docker.Client().ContainerWait(ctx, id, client.ContainerWaitOptions{Condition: container.WaitConditionNotRunning})
 	select {
 	case err := <-waitResult.Error:
 		return results, err
@@ -161,7 +159,7 @@ func (a *App) exportVolumes(dir string, project *types.Project) ([]string, error
 		}
 	}
 
-	a.Log.Println("Finished caching")
+	c.log.Println("Finished caching")
 	return results, nil
 }
 

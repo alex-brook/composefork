@@ -3,8 +3,7 @@ package cmd
 import (
 	"errors"
 
-	"github.com/alex-brook/composefork/internal"
-	"github.com/docker/cli/cli"
+	"github.com/alex-brook/composefork"
 	"github.com/spf13/cobra"
 )
 
@@ -28,17 +27,17 @@ to the command rather than interpreted by composefork.`,
 			service := args[0]
 			command := args[1:]
 
-			app, err := internal.NewApp(cmd.OutOrStdout())
+			client, err := newClient(cmd)
 			if err != nil {
 				return err
 			}
-			err = app.Exec(service, command)
+			err = client.Exec(cmd.Context(), service, command...)
 			if err == nil {
 				return nil
-			} else if statusErr, ok := errors.AsType[cli.StatusError](err); ok {
+			} else if exitErr, ok := errors.AsType[*composefork.ExitError](err); ok {
 				cmd.SilenceErrors = true
 				cmd.SilenceUsage = true
-				return statusErr
+				return exitErr
 			}
 
 			return err
