@@ -1,5 +1,15 @@
 version: 2
 
+project_name: composefork
+
+# edge moves with main, so it can share a commit with a real version's tag.
+git:
+  ignore_tags:
+    - edge
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-edge.{{ .ShortCommit }}"
+
 before:
   hooks:
     - go generate ./cmd
