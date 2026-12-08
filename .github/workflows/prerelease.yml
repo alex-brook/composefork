@@ -1,0 +1,52 @@
+name: prerelease
+
+# One rolling prerelease of the newest main commit to pass ci, replaced each time.
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+concurrency: prerelease
+
+permissions:
+  contents: write
+
+jobs:
+  edge:
+    # The event rules out a pull request from a fork's main. github.sha is main's
+    # newest commit, so the last check stops a late or rerun ci publishing an old one.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_sha == github.sha
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+
+      # --snapshot builds without publishing. goreleaser only publishes from a
+      # semver tag, and its own nightly releases are a paid feature.
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: '~> v2'
+          args: release --snapshot --clean
+
+      - name: Replace the edge release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view edge >/dev/null 2>&1; then
+            gh release delete edge --cleanup-tag --yes
+          fi
+          gh release create edge dist/*.tar.gz dist/*_checksums.txt \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "edge (${GITHUB_SHA::7})" \
+            --notes "Built from the latest commit on main: $GITHUB_SHA"
