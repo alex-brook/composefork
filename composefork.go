@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 
 	"github.com/docker/cli/cli/command"
+	"github.com/docker/cli/cli/config"
 	"github.com/docker/cli/cli/flags"
 	"github.com/docker/compose/v5/pkg/api"
 	"github.com/docker/compose/v5/pkg/compose"
@@ -76,6 +77,12 @@ func New(opts Options) (*Client, error) {
 	if err := docker.Initialize(&flags.ClientOptions{}, command.WithOutputStream(out), command.WithErrorStream(out)); err != nil {
 		return nil, fmt.Errorf("error initializing docker cli: %w", err)
 	}
+	// Without buildx compose falls back to the classic builder (TARGETARCH empty), and a
+	// service may not reach the user's ~/.docker. Extra dirs are searched first, so the
+	// config's own plugin dir goes ahead of ours to keep a buildx there winning
+	cfg := docker.ConfigFile()
+	cfg.CLIPluginsExtraDirs = append(cfg.CLIPluginsExtraDirs, filepath.Join(config.Dir(), "cli-plugins"))
+	cfg.CLIPluginsExtraDirs = append(cfg.CLIPluginsExtraDirs, buildxDirs...)
 
 	// Setting compose streams is what makes exec honor out — the lib only wraps
 	// the CLI's streams when they're provided here
