@@ -31,7 +31,7 @@ func TestNewProjectLoadsFromDir(t *testing.T) {
 			writeUnder(t, elsewhere, c.composeFile, "services:\n  wrong:\n    image: wrong\n")
 			t.Chdir(elsewhere)
 
-			project, err := newProject(context.Background(), dir, "")
+			project, err := newProject(context.Background(), dir, "", nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -49,6 +49,48 @@ func TestNewProjectLoadsFromDir(t *testing.T) {
 			}
 			if got := web.Environment["HOST"]; got == nil || *got != dir {
 				t.Errorf("${PWD} = %v, want %s", got, dir)
+			}
+		})
+	}
+}
+
+// TestEnvReplacesTheProcessEnvironment proves an importer can keep its own
+// secrets out of the compose file. A program that runs composefork on a branch
+// it does not trust holds keys in its environment; with Options.Env set, the
+// branch's compose file interpolates only what the importer passed, plus the
+// worktree's .env and ${PWD}. Left nil, the process environment applies, as it
+// does for the composefork command.
+func TestEnvReplacesTheProcessEnvironment(t *testing.T) {
+	t.Setenv("IMPORTER_SECRET", "leaked")
+	cases := []struct {
+		name       string
+		env        []string
+		wantSecret string
+		wantGiven  string
+	}{
+		{"nil env inherits the process", nil, "leaked", ""},
+		{"explicit env replaces it", []string{"GIVEN=yes"}, "", "yes"},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "feature")
+			writeUnder(t, dir, ".env", "COMPOSE_PROJECT_NAME=app\nFROM_DOTENV=dotenv\n")
+			writeUnder(t, dir, "compose.yml", "services:\n  web:\n    image: web\n    environment:\n      SECRET: ${IMPORTER_SECRET:-}\n      GIVEN: ${GIVEN:-}\n      DOTENV: ${FROM_DOTENV}\n      HOST: ${PWD}\n")
+
+			project, err := newProject(context.Background(), dir, "", c.env)
+			if err != nil {
+				t.Fatal(err)
+			}
+			loaded, err := project.load(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			env := loaded.Services["web"].Environment
+			for key, want := range map[string]string{"SECRET": c.wantSecret, "GIVEN": c.wantGiven, "DOTENV": "dotenv", "HOST": dir} {
+				if got := env[key]; got == nil || *got != want {
+					t.Errorf("%s = %v, want %q", key, got, want)
+				}
 			}
 		})
 	}

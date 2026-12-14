@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/compose-spec/compose-go/v2/cli"
@@ -18,10 +19,11 @@ type forkProject struct {
 	Parent     *types.Project // the compose project as authored
 	Name       string         // fork name: {Parent.Name}-{basename(WorkingDir)}, or a caller-supplied name
 	WorkingDir string         // absolute working directory, resolved once
+	Env        []string       // replaces the process environment when not nil
 }
 
-func newProject(ctx context.Context, dir, customName string) (*forkProject, error) {
-	parent, err := loadComposeProject(ctx, dir, "")
+func newProject(ctx context.Context, dir, customName string, env []string) (*forkProject, error) {
+	parent, err := loadComposeProject(ctx, dir, "", env)
 	if err != nil {
 		return nil, err
 	}
@@ -37,11 +39,12 @@ func newProject(ctx context.Context, dir, customName string) (*forkProject, erro
 		Parent:     parent,
 		Name:       name,
 		WorkingDir: dir,
+		Env:        env,
 	}, nil
 }
 
 func (p *forkProject) load(ctx context.Context) (*types.Project, error) {
-	project, err := loadComposeProject(ctx, p.WorkingDir, p.Name)
+	project, err := loadComposeProject(ctx, p.WorkingDir, p.Name, p.Env)
 	if err != nil {
 		return nil, err
 	}
@@ -112,12 +115,17 @@ func applyForkOverrides(project *types.Project) {
 	}
 }
 
-func loadComposeProject(ctx context.Context, dir, name string) (*types.Project, error) {
+func loadComposeProject(ctx context.Context, dir, name string, env []string) (*types.Project, error) {
+	processEnv := cli.WithOsEnv
+	if env != nil {
+		// WithEnv overwrites, so PWD goes last to stay the worktree
+		processEnv = cli.WithEnv(append(slices.Clone(env), "PWD="+dir))
+	}
 	opts, err := cli.NewProjectOptions(
 		nil,
 		cli.WithWorkingDirectory(dir),
 		cli.WithEnv([]string{"PWD=" + dir}),
-		cli.WithOsEnv,
+		processEnv,
 		cli.WithEnvFiles(),
 		cli.WithDotEnv,
 		withComposeFileIn(dir),

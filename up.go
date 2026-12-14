@@ -36,7 +36,7 @@ func (c *Client) Up(ctx context.Context) (*Status, error) {
 
 	// Resolve parent / master project
 	c.log.Println("Loading parent project")
-	project, err := newProject(ctx, c.dir, "")
+	project, err := newProject(ctx, c.dir, "", c.env)
 	if err != nil {
 		return nil, fmt.Errorf("error loading project: %w", err)
 	}

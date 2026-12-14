@@ -45,6 +45,14 @@ type Options struct {
 	// and passing the generated composeforkImage. Without it Cache fails, and Up
 	// starts forks with empty volumes.
 	SystemImage []byte
+
+	// Env, when not nil, is the whole environment the compose project is
+	// interpolated with, in place of the process's. The worktree's .env and
+	// ${PWD} still apply. Set it to keep the importer's own secrets out of a
+	// compose file it does not trust; an empty, non-nil slice passes nothing.
+	// It covers interpolation only: compose still runs buildx with the process
+	// environment, so a build's ssh entry forwards the importer's SSH agent.
+	Env []string
 }
 
 // Client operates on the fork belonging to one worktree.
@@ -52,6 +60,7 @@ type Client struct {
 	dir         string
 	out         io.Writer
 	systemImage []byte
+	env         []string
 	docker      *command.DockerCli
 	compose     api.Compose
 	log         *log.Logger
@@ -88,6 +97,7 @@ func New(opts Options) (*Client, error) {
 		dir:         dir,
 		out:         out,
 		systemImage: opts.SystemImage,
+		env:         opts.Env,
 		docker:      docker,
 		compose:     service,
 		log:         log.New(out, "", log.LstdFlags),
@@ -99,7 +109,7 @@ func (c *Client) loadFork(ctx context.Context) (*forkProject, error) {
 		return nil, err
 	}
 
-	project, err := newProject(ctx, c.dir, "")
+	project, err := newProject(ctx, c.dir, "", c.env)
 	if err != nil {
 		return nil, fmt.Errorf("error loading project: %w", err)
 	}
