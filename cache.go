@@ -34,7 +34,7 @@ func (c *Client) Cache(ctx context.Context) error {
 
 	randomName := namesgenerator.GetRandomName(0)
 
-	project, err := newProject(ctx, rootDir, randomName)
+	project, err := newProject(ctx, rootDir, randomName, c.env)
 	if err != nil {
 		return fmt.Errorf("error loading project: %w", err)
 	}
