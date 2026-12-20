@@ -3,16 +3,16 @@ module github.com/alex-brook/composefork
 go 1.26.11
 
 require (
-	github.com/docker/cli v29.10.1+incompatible
-	github.com/moby/moby/client v0.6.3
+	github.com/docker/cli v29.10.2+incompatible
+	github.com/moby/moby/client v0.6.4
 )
 
 require (
-	github.com/compose-spec/compose-go/v2 v2.17.0
+	github.com/compose-spec/compose-go/v2 v2.18.0
 	github.com/docker/compose/v5 v5.8.1
 	github.com/docker/docker v28.5.2+incompatible
 	github.com/moby/go-archive v0.3.3
-	github.com/moby/moby/api v1.57.0
+	github.com/moby/moby/api v1.57.1
 	github.com/spf13/cobra v1.10.2
 )
 
